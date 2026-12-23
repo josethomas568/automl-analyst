@@ -223,13 +223,17 @@ PHASE_NAMES = {
 
 QUICK_ACTIONS = {
     1: ["Run full EDA — shape, dtypes, stats, nulls", "Plot distributions for all numeric columns",
-        "Show correlation heatmap", "What are the top insights from this data?"],
-    2: ["Approve EDA → move to Phase 2", "Fix nulls and duplicates, show what changed",
-        "Encode categoricals + scale numerics", "Check for target leakage"],
-    3: ["Approve cleaning → move to Phase 3", "Train baseline linear model + show metrics",
-        "Train Random Forest and compare to baseline", "Train XGBoost — full model comparison table"],
-    4: ["Approve models → generate business report", "Show feature importance chart",
-        "Explain results in plain English for stakeholders"],
+        "Show correlation heatmap", "What are the top insights from this data?",
+        "Approve EDA → move to Phase 2"],
+    2: ["Fix nulls and duplicates, show what changed",
+        "Encode categoricals + scale numerics", "Check for target leakage",
+        "Approve cleaning → move to Phase 3"],
+    3: ["Train baseline linear model + show metrics",
+        "Train Random Forest and compare to baseline", "Train XGBoost — full model comparison table",
+        "Approve models → generate business report"],
+    4: ["Show feature importance chart",
+        "Explain results in plain English for stakeholders",
+        "Approve report → move to Phase 5"],
     5: ["Generate GitHub README", "Generate LinkedIn post", "Export full project summary"],
 }
 
@@ -340,9 +344,10 @@ with left:
             st.markdown(f"🎯 **Target:** `{st.session_state.target}`")
 
         if st.button("↩ New dataset", use_container_width=True):
-            for k in ["dataset_loaded", "dataset_info", "target", "messages", "latest_plots"]:
-                st.session_state.pop(k, None)
-            st.session_state.messages = []
+            st.session_state.update({
+                "dataset_loaded": False, "dataset_info": None, "target": None,
+                "messages": [], "latest_plots": [], "phase": 1
+            })
             st.rerun()
 
     st.divider()

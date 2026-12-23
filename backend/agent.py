@@ -6,12 +6,12 @@ and returns structured responses to the frontend.
 
 import anthropic
 import json
-import pandas as pd
-from session import get_session, get_history, update_session, append_history
+from session import get_session, get_history, get_df, update_session, append_history
 from executor import execute_code
 
 client = anthropic.Anthropic()
 MODEL = "claude-sonnet-4-6"
+MAX_STEPS = 15  # model calls allowed per user message
 
 SYSTEM_PROMPT = """You are an elite Senior Data Scientist and Automated ML Architect embedded in an interactive platform.
 
@@ -47,7 +47,7 @@ At each phase end, summarize what was done and ask the user to confirm before mo
 TOOLS = [
     {
         "name": "execute_python",
-        "description": "Execute Python code against the user's uploaded dataframe. Use this for ALL data analysis, visualization, cleaning, and modeling tasks. The dataframe is available as `df`. Use print() to output results. Call save_plot() after creating any matplotlib/seaborn figure.",
+        "description": "Execute Python code against the user's uploaded dataframe. Use this for ALL data analysis, visualization, cleaning, and modeling tasks. The dataframe is available as `df`, and changes you make to `df` are kept for later calls; other variables are not. Use print() to output results. Call save_plot() after creating any matplotlib/seaborn figure.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -71,7 +71,7 @@ def build_context(session_id: str) -> str:
     s = get_session(session_id)
     if not s:
         return ""
-    df = s.get("df_clean") or s.get("df")
+    df = get_df(session_id)
     ctx_parts = [f"[CURRENT PHASE: {s.get('phase', 1)}]"]
     if df is not None:
         ctx_parts.append(f"[DATASET: {s.get('filename')} | Shape: {df.shape} | Columns: {list(df.columns)}]")
@@ -89,11 +89,11 @@ def chat(session_id: str, user_message: str) -> dict:
     """
     s = get_session(session_id)
     if not s:
-        return {"text": "Session not found. Please refresh and upload your dataset.", "plot": None}
+        return {"text": "Session not found. Please refresh and upload your dataset.", "plots": []}
 
-    df = s.get("df_clean") or s.get("df")
+    df = get_df(session_id)
     if df is None:
-        return {"text": "No dataset loaded yet. Please upload a CSV or Excel file to get started.", "plot": None}
+        return {"text": "No dataset loaded yet. Please upload a CSV or Excel file to get started.", "plots": []}
 
     # Append context to user message
     context = build_context(session_id)
@@ -107,7 +107,7 @@ def chat(session_id: str, user_message: str) -> dict:
 
     # Agentic loop — handles multi-turn tool use
     messages = history.copy()
-    while True:
+    for _ in range(MAX_STEPS):
         response = client.messages.create(
             model=MODEL,
             max_tokens=4096,
@@ -134,8 +134,10 @@ def chat(session_id: str, user_message: str) -> dict:
                 print(f"[Agent executing]: {desc}")
 
                 result = execute_code(code, df)
-                if result["plot"]:
-                    plots_generated.append(result["plot"])
+                plots_generated.extend(result["plots"])
+                if result["df"] is not None:
+                    df = result["df"]
+                    update_session(session_id, df_clean=df)
 
                 output = result["stdout"] or ""
                 if result["error"]:
@@ -150,12 +152,12 @@ def chat(session_id: str, user_message: str) -> dict:
         # Add assistant response + tool results to message history
         messages.append({"role": "assistant", "content": response.content})
         messages.append({"role": "user", "content": tool_results})
-
-        if response.stop_reason == "end_turn":
-            break
+    else:
+        final_text += (f"\n\n_I stopped after {MAX_STEPS} steps. "
+                       "Send another message to continue._")
 
     # Save final assistant response to session history
-    append_history(session_id, "assistant", final_text)
+    append_history(session_id, "assistant", final_text or "(no reply)")
 
     # Auto-advance phase based on keywords
     _maybe_advance_phase(session_id, user_message, final_text)

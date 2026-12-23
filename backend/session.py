@@ -47,10 +47,11 @@ def get_history(session_id: str) -> list:
 
 
 def get_df(session_id: str) -> Optional[pd.DataFrame]:
+    """The working dataframe: the cleaned one if there is one, else the upload."""
     s = _sessions.get(session_id)
-    if s:
-        return s.get("df_clean") or s.get("df")
-    return None
+    if not s:
+        return None
+    return s["df_clean"] if s.get("df_clean") is not None else s.get("df")
 
 
 def delete_session(session_id: str):

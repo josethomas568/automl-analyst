@@ -3,3 +3,4 @@ venv/
 __pycache__/
 exports/
 *.pyc
+.DS_Store
