@@ -10,10 +10,11 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 import pandas as pd
 import io
+import json
 import os
 from pathlib import Path
 
-from session import create_session, get_session, update_session, delete_session
+from session import create_session, get_session, get_df, update_session, delete_session
 from agent import chat
 
 app = FastAPI(title="DS Architect API", version="1.0.0")
@@ -80,10 +81,15 @@ async def upload_dataset(
             df = pd.read_excel(io.BytesIO(content))
         else:
             raise HTTPException(status_code=400, detail="Only CSV and Excel files are supported.")
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Could not parse file: {str(e)}")
 
-    update_session(session_id, df=df, filename=filename, phase=1)
+    df.columns = df.columns.map(str)
+    # A new upload starts over: drop the previous dataset's cleaned copy and chat.
+    update_session(session_id, df=df, df_clean=None, filename=filename, phase=1,
+                   target=None, history=[], model_results={})
 
     # Return basic dataset info
     info = {
@@ -93,7 +99,7 @@ async def upload_dataset(
         "column_names": list(df.columns),
         "dtypes": {col: str(dtype) for col, dtype in df.dtypes.items()},
         "missing_values": df.isnull().sum().to_dict(),
-        "preview": df.head(5).to_dict(orient="records"),
+        "preview": json.loads(df.head(5).to_json(orient="records", date_format="iso")),
     }
     return info
 
@@ -104,7 +110,7 @@ def set_target(req: TargetRequest):
     s = get_session(req.session_id)
     if not s:
         raise HTTPException(status_code=404, detail="Session not found")
-    df = s.get("df")
+    df = get_df(req.session_id)
     if df is not None and req.target not in df.columns:
         raise HTTPException(status_code=400, detail=f"Column '{req.target}' not found in dataset.")
     update_session(req.session_id, target=req.target)
@@ -139,7 +145,7 @@ def session_info(session_id: str):
     s = get_session(session_id)
     if not s:
         raise HTTPException(status_code=404, detail="Session not found")
-    df = s.get("df")
+    df = get_df(session_id)
     return {
         "phase": s.get("phase", 1),
         "filename": s.get("filename"),

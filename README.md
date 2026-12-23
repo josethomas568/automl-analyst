@@ -79,7 +79,7 @@ ds-architect/
 ├── backend/
 │   ├── main.py          # FastAPI app & routes
 │   ├── agent.py         # Anthropic agent with tool use
-│   ├── executor.py      # Secure Python sandbox (subprocess)
+│   ├── executor.py      # Runs agent code in a subprocess
 │   ├── session.py       # In-memory session state manager
 │   ├── requirements.txt
 │   └── Dockerfile
@@ -100,8 +100,8 @@ ds-architect/
 
 ## Security Notes
 
-- Code execution runs in isolated subprocesses with a 30-second timeout
-- No user code has access to the host filesystem beyond the sandbox
+- Agent code runs in a separate process with a 30-second timeout and without the API key in its environment
+- This is **not** a full sandbox: the code runs as the backend's user and can reach its files and network. Use Docker, and do not expose the app to people you do not trust
 - API keys are loaded from environment variables only — never hardcoded
 - For production: replace in-memory session store with Redis
 
