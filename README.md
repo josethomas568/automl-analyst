@@ -1,111 +1,51 @@
-# 🧠 DS Architect — Automated End-to-End Data Science Platform
+# DS Architect
 
-An AI-powered platform where you upload a raw dataset and chat with an intelligent agent that performs EDA, cleans your data, trains ML models, and generates portfolio-ready GitHub READMEs and LinkedIn posts — all through a conversational interface.
+Upload a dataset and chat with an AI agent that explores it, cleans it, trains models and writes a report. The agent writes and runs its own Python code, and you approve each phase before the next one starts.
 
-## Tech Stack
+## The five phases
 
-- **Frontend:** Streamlit (split-screen chat + visualization UI)
-- **Backend:** FastAPI (file uploads, session management, API routing)
-- **AI Agent:** Anthropic Claude (claude-sonnet-4) with tool use / code execution
-- **Data Science:** pandas, numpy, scikit-learn, xgboost, matplotlib, seaborn
-- **Deployment:** Docker + docker-compose
+| Phase | What the agent does |
+|---|---|
+| 1. Explore | Summary statistics, distributions, correlations |
+| 2. Clean | Missing values, scaling, encoding, a check for leakage |
+| 3. Model | A simple baseline first, then random forest and XGBoost |
+| 4. Report | Feature importance and findings in plain English |
+| 5. Export | A draft README and a draft LinkedIn post |
 
-## Features
+## How it works
 
-- 📂 CSV / Excel file upload with instant data preview
-- 🤖 AI agent that writes and executes Python code against your dataset
-- 📊 Real-time plot rendering in the visualization panel
-- ⚡ Quick Action buttons for one-click phase approvals
-- 🔄 5-phase guided workflow enforced by the agent
-- 📝 Auto-generated GitHub READMEs and LinkedIn posts
+- **Interface:** Streamlit, with the chat on one side and the charts and data on the other.
+- **Backend:** FastAPI, for uploads, sessions and the chat.
+- **Agent:** Claude, with a tool that runs Python on your data and returns the output and charts.
 
-## 5-Phase Workflow
-
-| Phase | Description |
-|-------|-------------|
-| 1 | **EDA** — descriptive stats, distributions, correlation analysis |
-| 2 | **Cleaning & Feature Engineering** — imputation, scaling, encoding, leakage check |
-| 3 | **Modeling** — baseline → Random Forest → XGBoost with full metrics comparison |
-| 4 | **Business Report** — feature importance, plain-English insights |
-| 5 | **Portfolio Export** — GitHub README + LinkedIn post |
-
-## Quickstart (Local, No Docker)
-
-### 1. Clone & set up environment
-```bash
-git clone https://github.com/yourusername/ds-architect
-cd ds-architect
+```
+backend/    main.py (API), agent.py (agent and phases), executor.py (runs the code), session.py
+frontend/   app.py, components/ (chat, upload, charts)
 ```
 
-### 2. Set your Anthropic API key
-```bash
-cp .env.example .env
-# Edit .env and add your ANTHROPIC_API_KEY
-```
+## Run it
 
-### 3. Run the backend
-```bash
-cd backend
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
-```
-
-### 4. Run the frontend (new terminal)
-```bash
-cd frontend
-pip install -r requirements.txt
-streamlit run app.py
-```
-
-### 5. Open your browser
-```
-http://localhost:8501
-```
-
-## Quickstart (Docker)
+You need an [Anthropic API key](https://console.anthropic.com).
 
 ```bash
-cp .env.example .env
-# Add your ANTHROPIC_API_KEY to .env
+git clone https://github.com/josethomas568/automl-analyst
+cd automl-analyst
+cp .env.example .env        # add your ANTHROPIC_API_KEY
 docker-compose up --build
 ```
 
-Then open `http://localhost:8501`
+Then open http://localhost:8501.
 
-## Project Structure
+Without Docker, start each part in its own terminal:
 
-```
-ds-architect/
-├── backend/
-│   ├── main.py          # FastAPI app & routes
-│   ├── agent.py         # Anthropic agent with tool use
-│   ├── executor.py      # Secure Python sandbox (subprocess)
-│   ├── session.py       # In-memory session state manager
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/
-│   ├── app.py           # Streamlit split-screen UI
-│   ├── components/
-│   │   ├── uploader.py  # File upload + target selector
-│   │   ├── chat.py      # Chat interface + quick actions
-│   │   └── visualizer.py # Plot & data preview panel
-│   ├── requirements.txt
-│   └── Dockerfile
-├── exports/
-│   └── plots/           # Agent-generated plots served as static files
-├── docker-compose.yml
-├── .env.example
-└── README.md
+```bash
+cd backend && pip install -r requirements.txt && uvicorn main:app --reload --port 8000
+cd frontend && pip install -r requirements.txt && streamlit run app.py
 ```
 
-## Security Notes
+## Safety and limits
 
-- Code execution runs in isolated subprocesses with a 30-second timeout
-- No user code has access to the host filesystem beyond the sandbox
-- API keys are loaded from environment variables only — never hardcoded
-- For production: replace in-memory session store with Redis
-
-## Author
-
-**Jose Thomas** — MS Statistics & Data Science, UT Dallas  
-josethomas568@gmail.com
+- **Run it only on your own computer, with data that you trust.** The agent's code runs in a separate process with a 30-second limit, but it is not a full sandbox. It can read the files that the backend can read.
+- The API accepts requests from any website and has no login, so do not put it on the public internet.
+- Sessions are in memory and are lost when the backend restarts.
+- Check the agent's results before you use them. There is no automatic test of its conclusions.
